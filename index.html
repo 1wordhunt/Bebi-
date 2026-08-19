@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Piksel Bebek Bakımı</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #ffb6c1;
+            font-family: 'Press Start 2P', cursive;
+            text-align: center;
+            margin: 0;
+            padding: 0;
+            color: #333;
+        }
+        #login-screen, #game-screen {
+            padding: 50px 20px;
+        }
+        h1 {
+            color: #fff;
+            text-shadow: 2px 2px 0 #ff69b4;
+            font-size: 24px;
+            line-height: 1.5;
+        }
+        .btn {
+            background-color: #fff;
+            border: 4px solid #ff69b4;
+            padding: 15px 20px;
+            margin: 10px;
+            font-family: inherit;
+            font-size: 14px;
+            cursor: pointer;
+            box-shadow: 4px 4px 0 #ff69b4;
+            transition: transform 0.1s;
+        }
+        .btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0 #ff69b4;
+        }
+        #game-screen {
+            display: none;
+        }
+        .stats-container {
+            background: #fff;
+            border: 4px solid #333;
+            max-width: 400px;
+            margin: 20px auto;
+            padding: 20px;
+            box-shadow: 8px 8px 0 rgba(0,0,0,0.2);
+        }
+        .bar-bg {
+            background: #eee;
+            border: 2px solid #333;
+            height: 20px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+        .bar-fill {
+            height: 100%;
+            background: #ff69b4;
+            width: 100%;
+            transition: width 0.3s;
+        }
+        .bar-label {
+            position: absolute;
+            top: 4px;
+            left: 5px;
+            font-size: 10px;
+            color: #fff;
+            text-shadow: 1px 1px 0 #333;
+        }
+        .baby-sprite {
+            font-size: 80px;
+            margin: 20px 0;
+            animation: bounce 2s infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .user-info {
+            font-size: 12px;
+            margin-bottom: 20px;
+            background: #fff;
+            display: inline-block;
+            padding: 10px;
+            border: 2px dashed #ff69b4;
+        }
+        .rank-text {
+            color: #ff69b4;
+            font-size: 10px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- GİRİŞ EKRANI -->
+    <div id="login-screen">
+        <h1>👼 Piksel Bebek 👼</h1>
+        <p style="font-size: 12px; margin-bottom: 40px;">Kim bakıyor?</p>
+        <button class="btn" onclick="startGame('Deren')">Deren</button>
+        <button class="btn" onclick="startGame('Emir [developer]')">Emir [developer]</button>
+    </div>
+
+    <!-- OYUN EKRANI -->
+    <div id="game-screen">
+        <div class="user-info">
+            Şu an bakan: <span id="current-user"></span><br>
+            Puanın: <span id="user-score">0</span><br>
+            Rütben: <span id="user-rank" class="rank-text">Çaylak Bronz</span>
+        </div>
+
+        <div class="baby-sprite" id="baby-visual">👶</div>
+        <p style="font-size: 10px;">Seviye: <span id="baby-age">Bebek</span></p>
+
+        <div class="stats-container">
+            <div class="bar-bg"><div class="bar-fill" id="bar-aclik" style="background:#ff7675;"></div><span class="bar-label">Açlık</span></div>
+            <div class="bar-bg"><div class="bar-fill" id="bar-uyku" style="background:#74b9ff;"></div><span class="bar-label">Uyku</span></div>
+            <div class="bar-bg"><div class="bar-fill" id="bar-eglence" style="background:#ffeaa7; color:#333; text-shadow:none;"></div><span class="bar-label">Eğlence</span></div>
+            
+            <button class="btn" onclick="doAction('aclik', 20)">🍼 Besle</button>
+            <button class="btn" onclick="doAction('uyku', 20)">💤 Uyut</button>
+            <button class="btn" onclick="doAction('eglence', 20)">🧸 Oynat</button>
+        </div>
+
+        <div style="font-size: 10px; margin-top:20px;">
+            <p>🏆 Günün En İyi Bakanı: <span id="daily-winner">Hesaplanıyor...</span></p>
+        </div>
+    </div>
+
+    <script>
+        // Oyun Değişkenleri
+        let activeUser = "";
+        let score = 0;
+        let stats = { aclik: 100, uyku: 100, eglence: 100 };
+        let actionCount = 0;
+
+        function getRank(points) {
+            if (points < 200) return "Çaylak Bronz";
+            if (points < 500) return "Demir Gri";
+            if (points < 1000) return "Altın Sarı";
+            if (points < 2000) return "Elmas Mavi";
+            return "Elit Kırmızı";
+        }
+
+        function startGame(user) {
+            activeUser = user;
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'block';
+            document.getElementById('current-user').innerText = activeUser;
+            updateUI();
+            
+            // İhtiyaçların zamanla azalması (Örn: Hızlı mod için her 3 saniyede 1 düşer)
+            setInterval(decreaseStats, 3000); 
+            // Gece 00:00 kontrolü
+            setInterval(checkMidnight, 60000); 
+        }
+
+        function doAction(type, amount) {
+            if(stats[type] < 100) {
+                stats[type] = Math.min(100, stats[type] + amount);
+                score += 15; // Her işlem 15 puan kazandırır
+                actionCount++;
+                
+                // Büyüme mekaniği (her 10 işlemde büyür)
+                if(actionCount > 30) document.getElementById('baby-visual').innerText = "🧑";
+                else if(actionCount > 10) document.getElementById('baby-visual').innerText = "🧒";
+                
+                updateUI();
+                
+                // NOT: Gerçek zamanlı senkronizasyon için burada veriyi Firebase'e göndermen gerekecek.
+            }
+        }
+
+        function decreaseStats() {
+            stats.aclik = Math.max(0, stats.aclik - 2);
+            stats.uyku = Math.max(0, stats.uyku - 1);
+            stats.eglence = Math.max(0, stats.eglence - 3);
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('bar-aclik').style.width = stats.aclik + "%";
+            document.getElementById('bar-uyku').style.width = stats.uyku + "%";
+            document.getElementById('bar-eglence').style.width = stats.eglence + "%";
+            
+            document.getElementById('user-score').innerText = score;
+            document.getElementById('user-rank').innerText = getRank(score);
+        }
+
+        function checkMidnight() {
+            const now = new Date();
+            if(now.getHours() === 0 && now.getMinutes() === 0) {
+                // Burada Firebase'den Deren'in ve Emir'in puanları çekilip karşılaştırılacak
+                document.getElementById('daily-winner').innerText = "Kazanan belli oldu!";
+                alert("Gece yarısı oldu! Günün bakanı seçiliyor...");
+            }
+        }
+    </script>
+</body>
+  </html>
+
